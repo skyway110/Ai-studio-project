@@ -1,0 +1,106 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidFortune(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.poemId is string && data.poemId.size() > 0 && data.poemId.size() <= 64 &&
+        data.intentionCategory is string && data.intentionCategory.size() > 0 && data.intentionCategory.size() <= 64 &&
+        data.interpretationSummary is string && data.interpretationSummary.size() <= 2000 &&
+        data.mainMessage is string && data.mainMessage.size() <= 1000 &&
+        data.intentionInterpretation is string && data.intentionInterpretation.size() <= 2000 &&
+        data.positiveSigns is string && data.positiveSigns.size() <= 1500 &&
+        data.warnings is string && data.warnings.size() <= 1500 &&
+        data.recommendation is string && data.recommendation.size() <= 1500 &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 2000)) &&
+        data.favorite is bool &&
+        data.source is string && data.source in ['random', 'daily', 'manual'];
+    }
+
+    function isValidFavoritePoem(data, userId, poemId) {
+      return data.userId is string && data.userId == userId &&
+        data.poemId is string && data.poemId == poemId &&
+        data.poemId.size() > 0 && data.poemId.size() <= 64;
+    }
+
+    match /users/{userId}/fortunes/{fortuneId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(fortuneId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(fortuneId) &&
+        incoming().keys().hasAll([
+          'userId', 'poemId', 'intentionCategory', 'interpretationSummary',
+          'mainMessage', 'intentionInterpretation', 'positiveSigns',
+          'warnings', 'recommendation', 'favorite', 'source',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'poemId', 'intentionCategory', 'interpretationSummary',
+          'mainMessage', 'intentionInterpretation', 'positiveSigns',
+          'warnings', 'recommendation', 'note', 'favorite', 'source',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        isValidFortune(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(fortuneId) &&
+        isValidFortune(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().poemId == existing().poemId &&
+        incoming().source == existing().source &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'note', 'favorite', 'interpretationSummary', 'mainMessage',
+          'intentionInterpretation', 'positiveSigns', 'warnings',
+          'recommendation', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(fortuneId);
+    }
+
+    match /users/{userId}/favorite_poems/{poemId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(poemId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(poemId) &&
+        incoming().keys().hasAll(['userId', 'poemId', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'poemId', 'createdAt']) &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+        isValidFavoritePoem(incoming(), userId, poemId);
+
+      allow update: if false;
+
+      allow delete: if isOwner(userId) && isValidId(poemId);
+    }
+  }
+}

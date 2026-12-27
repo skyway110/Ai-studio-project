@@ -1,0 +1,120 @@
+{
+  "entities": {
+    "CloudFortune": {
+      "title": "CloudFortune",
+      "description": "A user's saved Fal-e Hafez reading synced across devices via Google Sign-In.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "poemId": {
+          "type": "string",
+          "description": "Identifier of the verified Hafez ghazal."
+        },
+        "intentionCategory": {
+          "type": "string",
+          "description": "Selected intention category for contextual interpretation."
+        },
+        "interpretationSummary": {
+          "type": "string",
+          "description": "General interpretation of the fortune."
+        },
+        "mainMessage": {
+          "type": "string",
+          "description": "Core message of Hafez."
+        },
+        "intentionInterpretation": {
+          "type": "string",
+          "description": "Contextual reading tied to the user's intention."
+        },
+        "positiveSigns": {
+          "type": "string",
+          "description": "Hopeful signs in the ghazal."
+        },
+        "warnings": {
+          "type": "string",
+          "description": "Mindful warnings and cautions."
+        },
+        "recommendation": {
+          "type": "string",
+          "description": "Final practical recommendation."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional personal reflection note."
+        },
+        "favorite": {
+          "type": "boolean",
+          "description": "Whether the saved fortune is starred as a favorite."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["random", "daily", "manual"],
+          "description": "Origin of the fortune reading."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp populated with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last modification timestamp populated with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "poemId",
+        "intentionCategory",
+        "interpretationSummary",
+        "mainMessage",
+        "intentionInterpretation",
+        "positiveSigns",
+        "warnings",
+        "recommendation",
+        "favorite",
+        "source",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FavoritePoem": {
+      "title": "FavoritePoem",
+      "description": "A bookmarked Hafez ghazal synced for an authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "poemId": {
+          "type": "string",
+          "description": "Verified poem identifier matching the document ID."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Bookmark creation timestamp populated with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "poemId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/fortunes/{fortuneId}": {
+      "schema": {
+        "$ref": "#/entities/CloudFortune"
+      },
+      "description": "Per-user private collection of saved Hafez fortunes, interpretations, and personal notes."
+    },
+    "/users/{userId}/favorite_poems/{poemId}": {
+      "schema": {
+        "$ref": "#/entities/FavoritePoem"
+      },
+      "description": "Per-user private collection of favorited Hafez ghazals."
+    }
+  }
+}

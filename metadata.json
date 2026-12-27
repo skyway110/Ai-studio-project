@@ -1,0 +1,6 @@
+{
+  "name": "فال حافظ",
+  "description": "Premium interactive 3D Divan of Hafez fortune-telling app with authentic ghazals, AI-powered contextual Persian interpretations, voice narration, and shareable miniature cards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
