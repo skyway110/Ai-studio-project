@@ -21,13 +21,16 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Configure Android SDK licenses
+      - name: Configure Android SDK
         run: |
           SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           echo "Using Android SDK at: $SDK_DIR"
           if [ -n "$SDK_DIR" ] && [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
             yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+            "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-37" || true
           fi
+          echo "Installed platforms:"
+          ls -la "$SDK_DIR/platforms" || true
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -48,11 +51,20 @@ jobs:
 
       - name: Build Debug APK
         run: |
+          set -o pipefail
+          CMD="gradle"
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            ./gradlew :app:assembleDebug --no-daemon --stacktrace
-          else
-            gradle :app:assembleDebug --no-daemon --stacktrace
+            CMD="./gradlew"
+          fi
+          if ! $CMD :app:assembleDebug --no-daemon --no-configuration-cache 2>&1 | tee build.log; then
+            {
+              echo "### Build Error Details"
+              echo '```text'
+              grep -A 30 -E "FAILURE:|What went wrong:|Execution failed for task|e: file://|ERROR:" build.log || tail -n 60 build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
 
       - name: Upload APK artifact
