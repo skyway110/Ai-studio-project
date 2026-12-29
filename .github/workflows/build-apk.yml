@@ -1,4 +1,4 @@
-name: Build Android Release & Debug
+name: Build Android Release
 
 on:
   push:
@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-android:
+  build-release:
     runs-on: ubuntu-latest
 
     steps:
@@ -44,35 +44,81 @@ jobs:
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
           fi
 
-      - name: Check release signing secrets
-        id: check_release
+      - name: Prepare release signing key
+        id: signing_key
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          KEYSTORE_FILE="$RUNNER_TEMP/my-upload-key.jks"
+          USE_SECRETS=false
+
           if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
-            printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/my-upload-key.jks"
-            echo "has_release_key=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_release_key=false" >> "$GITHUB_OUTPUT"
+            if printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$KEYSTORE_FILE" 2>/dev/null; then
+              if keytool -list -keystore "$KEYSTORE_FILE" -alias upload -storepass "$STORE_PASSWORD" > /dev/null 2>&1; then
+                USE_SECRETS=true
+              else
+                echo "Warning: Provided secret keystore could not be opened with alias 'upload' and STORE_PASSWORD. Generating a fresh release keystore instead."
+                rm -f "$KEYSTORE_FILE"
+              fi
+            else
+              echo "Warning: Provided RELEASE_KEYSTORE_BASE64 could not be decoded. Generating a fresh release keystore instead."
+              rm -f "$KEYSTORE_FILE"
+            fi
+          fi
+
+          if [ "$USE_SECRETS" = true ]; then
+            echo "used_generated=false" >> "$GITHUB_OUTPUT"
             {
-              echo "### ⚠️ Release Signing Secrets Not Configured"
-              echo "Public app stores reject debug-signed APKs. To build a **signed Release APK & AAB** (alias \`upload\`), add these 3 repository secrets in **Settings → Secrets and variables → Actions**:"
-              echo "- \`RELEASE_KEYSTORE_BASE64\` (base64 of your private \`.jks\` file with alias \`upload\`)"
-              echo "- \`STORE_PASSWORD\`"
-              echo "- \`KEY_PASSWORD\`"
+              echo "KEYSTORE_PATH=$KEYSTORE_FILE"
+              echo "STORE_PASSWORD=$STORE_PASSWORD"
+              echo "KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "### ✅ Signed with your GitHub Secrets release keystore" >> "$GITHUB_STEP_SUMMARY"
+          else
+            GEN_PASS="$(openssl rand -hex 16)"
+            echo "::add-mask::$GEN_PASS"
+            keytool -genkeypair -noprompt \
+              -keystore "$KEYSTORE_FILE" \
+              -alias upload \
+              -keyalg RSA -keysize 2048 \
+              -validity 10000 \
+              -storepass "$GEN_PASS" \
+              -keypass "$GEN_PASS" \
+              -dname "CN=Fal-e Hafez,OU=Mobile,O=Ali Mehrara,C=IR"
+
+            BACKUP_DIR="$RUNNER_TEMP/keystore-backup"
+            mkdir -p "$BACKUP_DIR"
+            cp "$KEYSTORE_FILE" "$BACKUP_DIR/my-upload-key.jks"
+            {
+              echo "Fal-e Hafez Release Keystore Info"
+              echo "----------------------------------"
+              echo "File: my-upload-key.jks"
+              echo "Alias: upload"
+              echo "STORE_PASSWORD: $GEN_PASS"
+              echo "KEY_PASSWORD: $GEN_PASS"
               echo ""
-              echo "Then re-run this workflow from the **Actions** tab."
+              echo "KEEP THIS FILE AND PASSWORD SAFE!"
+              echo "All future updates on Cafe Bazaar / app stores MUST be signed with this exact same key."
+              echo "If your GitHub repository is public, DELETE the fal-hafez-keystore-BACKUP-KEEP-SAFE artifact immediately after downloading it."
+            } > "$BACKUP_DIR/KEYSTORE_INFO.txt"
+
+            echo "used_generated=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "KEYSTORE_PATH=$KEYSTORE_FILE"
+              echo "STORE_PASSWORD=$GEN_PASS"
+              echo "KEY_PASSWORD=$GEN_PASS"
+            } >> "$GITHUB_ENV"
+            {
+              echo "### ✅ Release Keystore Generated Automatically"
+              echo "Download **\`fal-hafez-release-apk\`** for Cafe Bazaar."
+              echo ""
+              echo "⚠️ **Important:** Also download **\`fal-hafez-keystore-BACKUP-KEEP-SAFE\`** (available for 3 days) and save it somewhere private so you can publish future updates with the same key. If your repository is public, delete that backup artifact from GitHub right after downloading it."
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Build Signed Release APK & AAB
-        if: steps.check_release.outputs.has_release_key == 'true'
-        env:
-          KEYSTORE_PATH: ${{ runner.temp }}/my-upload-key.jks
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -o pipefail
           CMD="gradle"
@@ -90,8 +136,7 @@ jobs:
             exit 1
           fi
 
-      - name: Upload Signed Release APK
-        if: steps.check_release.outputs.has_release_key == 'true'
+      - name: Upload Signed Release APK (for Cafe Bazaar)
         uses: actions/upload-artifact@v7
         with:
           name: fal-hafez-release-apk
@@ -99,48 +144,16 @@ jobs:
           retention-days: 30
 
       - name: Upload Signed Release AAB
-        if: steps.check_release.outputs.has_release_key == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: fal-hafez-release-aab
           path: app/build/outputs/bundle/release/app-release.aab
           retention-days: 30
 
-      - name: Prepare debug keystore (fallback when no release secrets)
-        if: steps.check_release.outputs.has_release_key != 'true'
-        run: |
-          if [ -f debug.keystore.base64 ]; then
-            tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore
-          elif [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v -keystore debug.keystore \
-              -storepass android -alias androiddebugkey -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
-
-      - name: Build Debug APK (testing only, NOT for store upload)
-        if: steps.check_release.outputs.has_release_key != 'true'
-        run: |
-          set -o pipefail
-          CMD="gradle"
-          if [ -f ./gradlew ]; then
-            chmod +x ./gradlew
-            CMD="./gradlew"
-          fi
-          if ! $CMD :app:assembleDebug --no-daemon --no-configuration-cache 2>&1 | tee build.log; then
-            {
-              echo "### Debug Build Error Details"
-              echo '```text'
-              grep -A 30 -E "FAILURE:|What went wrong:|Execution failed for task|e: file://|ERROR:" build.log || tail -n 60 build.log
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
-
-      - name: Upload Debug APK (testing only)
-        if: steps.check_release.outputs.has_release_key != 'true'
+      - name: Upload Release Keystore Backup (keep private!)
+        if: steps.signing_key.outputs.used_generated == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: fal-hafez-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 30
+          name: fal-hafez-keystore-BACKUP-KEEP-SAFE
+          path: ${{ runner.temp }}/keystore-backup
+          retention-days: 3
