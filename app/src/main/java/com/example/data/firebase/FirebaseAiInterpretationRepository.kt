@@ -5,6 +5,7 @@ import com.example.data.model.FortuneInterpretation
 import com.example.data.model.HafezPoem
 import com.example.data.model.IntentionCategory
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.QuotaExceededException
@@ -138,6 +139,8 @@ class FirebaseAiInterpretationRepository {
     private fun toUserFriendlyError(e: Exception): String {
         val chain = formatCauseChain(e).lowercase()
         return when {
+            "not initialized" in chain && "firebaseapp" in chain ->
+                "تنظیمات Firebase در این نسخه فعال نیست؛ تعبیر ادبی تأییدشده نمایش داده می‌شود."
             "app check" in chain || "appcheck" in chain || "403" in chain ->
                 "تأیید امنیتی برنامه انجام نشد. لطفاً دوباره امتحان کنید یا اتصال شبکه را بررسی کنید."
             e is QuotaExceededException || "429" in chain || "quota" in chain ->
@@ -214,6 +217,18 @@ class FirebaseAiInterpretationRepository {
             appendLine("کلیدواژه‌های ادبی غزل: ${poem.keywords.joinToString("، ")}")
             appendLine()
             appendLine("لطفاً تفسیر ساختاریافته را در ۶ بخش دقیق ارائه بده و از تکرار عبارت‌های کلیشه‌ای پرهیز کن.")
+        }
+
+        val isInitialized = try {
+            FirebaseApp.getInstance()
+            true
+        } catch (_: IllegalStateException) {
+            false
+        }
+        if (!isInitialized) {
+            return Result.failure(
+                IllegalStateException("تنظیمات Firebase در این نسخه فعال نیست؛ تعبیر ادبی تأییدشده نمایش داده می‌شود.")
+            )
         }
 
         return try {

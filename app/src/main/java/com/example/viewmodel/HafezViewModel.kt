@@ -21,6 +21,7 @@ import com.example.media.NarratorState
 import com.example.media.PersianSoundEngine
 import com.example.ui.theme.PersianFontChoice
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
@@ -395,6 +396,12 @@ class HafezViewModel @JvmOverloads constructor(
         }
     }
 
+    private fun isFirebaseInitialized(): Boolean = try {
+        FirebaseApp.getApps(getApplication()).isNotEmpty()
+    } catch (_: Exception) {
+        false
+    }
+
     fun requestAiInterpretation(
         poem: HafezPoem,
         intention: IntentionCategory,
@@ -402,8 +409,12 @@ class HafezViewModel @JvmOverloads constructor(
     ) {
         aiInterpretationJob?.cancel()
         aiInterpretationJob = viewModelScope.launch {
-            _interpretationState.value = InterpretationUiState.Loading
             val fallback = buildCuratedInterpretation(poem, intention)
+            if (!isFirebaseInitialized()) {
+                _interpretationState.value = InterpretationUiState.Ready(fallback)
+                return@launch
+            }
+            _interpretationState.value = InterpretationUiState.Loading
             val result = aiRepo.generateInterpretation(
                 poem = poem,
                 intention = intention,

@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -216,7 +217,7 @@ fun OrnamentalCard(
     content: @Composable () -> Unit
 ) {
     val borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-    Box(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .border(1.dp, borderColor, RoundedCornerShape(18.dp))
