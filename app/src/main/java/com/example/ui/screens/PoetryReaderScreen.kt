@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material.icons.filled.Pause
@@ -29,13 +30,17 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,15 +53,22 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.model.HafezPoem
 import com.example.data.preferences.UserPreferences
+import com.example.media.HafezVoiceNarrator
 import com.example.media.NarratorState
 import com.example.ui.components.OrnamentalCard
 import com.example.ui.components.PersianScreenHeader
 import com.example.ui.theme.AntiqueGold
+import com.example.ui.theme.MidnightNavy
 import com.example.ui.theme.PersianTurquoise
+import java.util.Locale
+import kotlin.math.abs
 
 @Composable
 fun PoetryReaderScreen(
@@ -72,9 +84,22 @@ fun PoetryReaderScreen(
     onToggleMusic: () -> Unit,
     onMusicVolumeChange: (Float) -> Unit,
     onOpenShareCard: () -> Unit,
+    onInstallPersianVoice: () -> Unit,
+    onRecheckVoice: () -> Unit,
     onBack: () -> Unit
 ) {
     BackHandler { onBack() }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                onRecheckVoice()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val listState = rememberLazyListState()
     val isActivePoem = narratorState.activePoemId == poem.id
@@ -132,15 +157,34 @@ fun PoetryReaderScreen(
                 if (narratorState.statusNote != null) {
                     Surface(
                         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = narratorState.statusNote,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(10.dp)
-                        )
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = narratorState.statusNote,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (!narratorState.persianVoiceAvailable) {
+                                OutlinedButton(
+                                    onClick = onInstallPersianVoice,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.testTag("install_persian_voice_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Download,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("نصب بسته صوتی فارسی")
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -199,12 +243,38 @@ fun PoetryReaderScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("سرعت خوانش", style = MaterialTheme.typography.bodySmall)
-                            Text("${String.format("%.2f", preferences.voiceSpeed)}x", style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                "${String.format(Locale.US, "%.2f", preferences.voiceSpeed)}x",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            val presets = listOf(
+                                "آرام" to 0.68f,
+                                "معمولی" to HafezVoiceNarrator.DEFAULT_RATE,
+                                "روان" to 1.0f
+                            )
+                            presets.forEach { (label, rate) ->
+                                val selected = abs(preferences.voiceSpeed - rate) < 0.04f
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { onVoiceSpeedChange(rate) },
+                                    label = { Text(label) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = AntiqueGold,
+                                        selectedLabelColor = MidnightNavy
+                                    ),
+                                    modifier = Modifier.testTag("speed_preset_$label")
+                                )
+                            }
                         }
                         Slider(
-                            value = preferences.voiceSpeed,
+                            value = preferences.voiceSpeed.coerceIn(HafezVoiceNarrator.MIN_RATE, HafezVoiceNarrator.MAX_RATE),
                             onValueChange = onVoiceSpeedChange,
-                            valueRange = 0.6f..1.35f
+                            valueRange = HafezVoiceNarrator.MIN_RATE..HafezVoiceNarrator.MAX_RATE
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),

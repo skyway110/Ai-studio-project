@@ -21,6 +21,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.db.HafezPoetryCorpus
@@ -50,6 +51,8 @@ class MainActivity : ComponentActivity() {
         // STEP 2: Full-bleed edge-to-edge layout
         enableEdgeToEdge()
 
+        HafezPoetryCorpus.ensureLoaded(applicationContext)
+
         setContent {
             FalHafezApp()
         }
@@ -58,6 +61,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun FalHafezApp(viewModel: HafezViewModel = viewModel()) {
+    val context = LocalContext.current
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
     val currentScreen by viewModel.currentScreen.collectAsStateWithLifecycle()
     val selectedIntention by viewModel.selectedIntention.collectAsStateWithLifecycle()
@@ -174,6 +178,12 @@ fun FalHafezApp(viewModel: HafezViewModel = viewModel()) {
                                         onOpenShareCard = { shortText ->
                                             viewModel.navigateTo(AppScreen.ShareCard(poem.id, shortText))
                                         },
+                                        onInstallPersianVoice = {
+                                            viewModel.voiceNarrator.openPersianVoiceSettings(context)
+                                        },
+                                        onRecheckVoice = {
+                                            viewModel.voiceNarrator.recheckPersianVoice()
+                                        },
                                         onInstantNewRandom = { viewModel.triggerFortuneReveal("random") },
                                         onDrawAnother = { viewModel.navigateTo(AppScreen.Intention) }
                                     )
@@ -221,6 +231,12 @@ fun FalHafezApp(viewModel: HafezViewModel = viewModel()) {
                                     onMusicVolumeChange = viewModel::setMusicVolume,
                                     onOpenShareCard = {
                                         viewModel.navigateTo(AppScreen.ShareCard(poem.id, poem.curatedMessage))
+                                    },
+                                    onInstallPersianVoice = {
+                                        viewModel.voiceNarrator.openPersianVoiceSettings(context)
+                                    },
+                                    onRecheckVoice = {
+                                        viewModel.voiceNarrator.recheckPersianVoice()
                                     },
                                     onBack = { viewModel.navigateBack() }
                                 )

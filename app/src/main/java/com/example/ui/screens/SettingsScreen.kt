@@ -143,7 +143,11 @@ fun SettingsScreen(
                         Slider(value = preferences.sfxVolume, onValueChange = onSetSfxVolume, valueRange = 0f..1f)
 
                         Text("سرعت شعرخوانی", style = MaterialTheme.typography.bodySmall)
-                        Slider(value = preferences.voiceSpeed, onValueChange = onSetVoiceSpeed, valueRange = 0.6f..1.35f)
+                        Slider(
+                            value = preferences.voiceSpeed.coerceIn(0.55f, 1.25f),
+                            onValueChange = onSetVoiceSpeed,
+                            valueRange = 0.55f..1.25f
+                        )
                         Text("صدای گوینده", style = MaterialTheme.typography.bodySmall)
                         Slider(value = preferences.voiceVolume, onValueChange = onSetVoiceVolume, valueRange = 0f..1f)
                     }

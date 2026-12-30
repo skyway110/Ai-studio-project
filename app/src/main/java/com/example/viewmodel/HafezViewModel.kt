@@ -60,6 +60,7 @@ class HafezViewModel @JvmOverloads constructor(
     application: Application
 ) : AndroidViewModel(application) {
 
+    private val corpusReady = HafezPoetryCorpus.ensureLoaded(application)
     private val db = HafezDatabase.getInstance(application)
     private val dao = db.hafezDao()
     private val prefsRepo = UserPreferencesRepository(application)
@@ -475,7 +476,25 @@ class HafezViewModel @JvmOverloads constructor(
     }
 
     fun buildCuratedInterpretation(poem: HafezPoem, intention: IntentionCategory): FortuneInterpretation {
-        val intentionText = "در پیوند با نیت «${intention.labelFa}»: ${poem.curatedIntentionHint}"
+        val hint = poem.curatedIntentionHint.trim()
+        val intentionText = when (intention) {
+            IntentionCategory.LOVE ->
+                "درباره نیت عشق و دلبستگی تو، پیام این غزل چنین است: $hint"
+            IntentionCategory.MARRIAGE ->
+                "در پیوند با ازدواج و همسفری در زندگی، سخن حافظ برای تو این است: $hint"
+            IntentionCategory.CAREER ->
+                "در مسیر کار، کوشش و پیشرفت شغلی، رهنمود این فال چنین است: $hint"
+            IntentionCategory.WEALTH ->
+                "در باب روزی، برکت و سامان مالی، پیام حافظ برای تو این است: $hint"
+            IntentionCategory.FAMILY ->
+                "درباره آرامش خانه و همدلی خانواده، این غزل چنین یادآور می‌شود: $hint"
+            IntentionCategory.FUTURE ->
+                "برای افق پیش رو و امید به فردا، پیام این فال برای تو چنین است: $hint"
+            IntentionCategory.DECISION ->
+                "در هنگام تصمیم‌گیری و انتخاب راه درست، توصیه حافظ به تو این است: $hint"
+            IntentionCategory.OPEN ->
+                "پاسخ حافظ به رازی که در دل داری چنین است: $hint"
+        }
         return FortuneInterpretation(
             generalInterpretation = poem.curatedSummary,
             mainMessage = poem.curatedMessage,

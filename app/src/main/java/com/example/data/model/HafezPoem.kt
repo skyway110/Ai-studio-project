@@ -15,7 +15,7 @@ data class HafezPoem(
     val themes: List<String>,
     val keywords: List<String>,
     val source: String = "دیوان حافظ (تصحیح قزوینی و غنی)",
-    val verificationNote: String = "نسخه معتبر و اصیل ادبی — بخشی از گزیده تأییدشده برنامه",
+    val verificationNote: String = "متن کامل غزل از دیوان حافظ شیرازی (مجموعه کامل ۴۹۵ غزل)",
     val curatedSummary: String,
     val curatedMessage: String,
     val curatedIntentionHint: String,

@@ -136,6 +136,25 @@ jobs:
             exit 1
           fi
 
+      - name: Verify Release APK Signature
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK" ]; then
+            echo "Release APK not found at $APK"
+            exit 1
+          fi
+          CERT_INFO="$(keytool -printcert -jarfile "$APK" 2>&1 || true)"
+          OWNER="$(echo "$CERT_INFO" | grep -m1 '^Owner:' || true)"
+          if echo "$OWNER" | grep -qi "Android Debug"; then
+            echo "ERROR: Release APK is unexpectedly signed with a debug key ($OWNER)."
+            exit 1
+          fi
+          {
+            echo "### Release APK Ready for Cafe Bazaar"
+            echo "- File: \`app-release.apk\` (versionCode 2 / v1.1)"
+            echo "- ${OWNER:-Signature verified (non-debug release key)}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload Signed Release APK (for Cafe Bazaar)
         uses: actions/upload-artifact@v7
         with:

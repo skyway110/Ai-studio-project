@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -48,6 +49,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +65,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.db.SavedFortuneEntity
@@ -96,10 +101,23 @@ fun FortuneResultScreen(
     onPlayPauseVoice: () -> Unit,
     onToggleRepeatVerse: () -> Unit,
     onOpenShareCard: (String) -> Unit,
+    onInstallPersianVoice: () -> Unit,
+    onRecheckVoice: () -> Unit,
     onInstantNewRandom: () -> Unit,
     onDrawAnother: () -> Unit
 ) {
     BackHandler { onBack() }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                onRecheckVoice()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     var showNoteDialog by remember { mutableStateOf(false) }
     var noteText by remember(savedFortune?.note) { mutableStateOf(savedFortune?.note.orEmpty()) }
@@ -275,6 +293,21 @@ fun FortuneResultScreen(
                                     modifier = Modifier.size(30.dp)
                                 )
                             }
+                        }
+                    }
+                    if (!narratorState.persianVoiceAvailable && narratorState.statusNote != null) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        TextButton(
+                            onClick = onInstallPersianVoice,
+                            modifier = Modifier.testTag("result_install_persian_voice_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Download,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("نصب بسته صوتی فارسی")
                         }
                     }
                 }

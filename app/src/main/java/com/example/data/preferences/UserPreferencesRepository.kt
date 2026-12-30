@@ -24,7 +24,7 @@ data class UserPreferences(
     val musicVolume: Float = 0.45f,
     val sfxEnabled: Boolean = true,
     val sfxVolume: Float = 0.7f,
-    val voiceSpeed: Float = 0.88f,
+    val voiceSpeed: Float = 0.82f,
     val voiceVolume: Float = 1.0f,
     val lastDrawnPoemId: String = ""
 )
@@ -56,7 +56,7 @@ class UserPreferencesRepository(private val context: Context) {
             musicVolume = (prefs[Keys.MUSIC_VOLUME] ?: 0.45f).coerceIn(0f, 1f),
             sfxEnabled = prefs[Keys.SFX_ENABLED] ?: true,
             sfxVolume = (prefs[Keys.SFX_VOLUME] ?: 0.7f).coerceIn(0f, 1f),
-            voiceSpeed = (prefs[Keys.VOICE_SPEED] ?: 0.88f).coerceIn(0.6f, 1.35f),
+            voiceSpeed = (prefs[Keys.VOICE_SPEED] ?: 0.82f).coerceIn(0.55f, 1.25f),
             voiceVolume = (prefs[Keys.VOICE_VOLUME] ?: 1.0f).coerceIn(0f, 1f),
             lastDrawnPoemId = prefs[Keys.LAST_DRAWN_POEM_ID] ?: ""
         )
@@ -103,7 +103,7 @@ class UserPreferencesRepository(private val context: Context) {
     }
 
     suspend fun setVoiceSpeed(speed: Float) {
-        context.hafezDataStore.edit { it[Keys.VOICE_SPEED] = speed.coerceIn(0.6f, 1.35f) }
+        context.hafezDataStore.edit { it[Keys.VOICE_SPEED] = speed.coerceIn(0.55f, 1.25f) }
     }
 
     suspend fun setVoiceVolume(volume: Float) {
